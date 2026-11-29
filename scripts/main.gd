@@ -462,6 +462,7 @@ func _load_settings() -> void:
 		home_ui.set("best_score", best)
 		home_ui.call("set_daily_progress", daily_streak, daily_best_streak)
 		home_ui.call("set_lifetime_stats", lifetime_games_finished, lifetime_pieces_placed, lifetime_lines_cleared, lifetime_total_score, lifetime_best_combo)
+		home_ui.call("set_challenge_history", challenge_history)
 
 func _setup_home_ui() -> void:
 	var ui_script = load("res://scripts/home_screen.gd")
