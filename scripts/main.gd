@@ -62,6 +62,7 @@ var lifetime_pieces_placed := 0
 var lifetime_lines_cleared := 0
 var lifetime_total_score := 0
 var lifetime_best_combo := 0
+var challenge_history: Array = []
 var run_placements := 0
 var _game_over_recorded := false
 var config: ConfigFile
@@ -455,6 +456,7 @@ func _load_settings() -> void:
 	lifetime_lines_cleared = clampi(int(config.get_value("lifetime_stats", "lines_cleared", 0)), 0, 2000000000)
 	lifetime_total_score = clampi(int(config.get_value("lifetime_stats", "total_score", 0)), 0, 2000000000)
 	lifetime_best_combo = clampi(int(config.get_value("lifetime_stats", "best_combo", 0)), 0, 1000000)
+	challenge_history = _sanitize_challenge_history(config.get_value("challenge_history", "entries", []))
 
 	if is_instance_valid(home_ui):
 		home_ui.set("best_score", best)
@@ -469,6 +471,7 @@ func _setup_home_ui() -> void:
 	home_ui.set("best_score", best)
 	home_ui.call("set_daily_progress", daily_streak, daily_best_streak)
 	home_ui.call("set_lifetime_stats", lifetime_games_finished, lifetime_pieces_placed, lifetime_lines_cleared, lifetime_total_score, lifetime_best_combo)
+	home_ui.call("set_challenge_history", challenge_history)
 	home_ui.connect("play_requested", Callable(self, "_on_home_play"))
 	home_ui.connect("settings_requested", Callable(self, "_on_home_settings"))
 	home_ui.connect("daily_challenge_requested", Callable(self, "_on_home_daily_challenge"))
@@ -645,12 +648,71 @@ func _save_lifetime_stats() -> void:
 	if is_instance_valid(home_ui):
 		home_ui.call("set_lifetime_stats", lifetime_games_finished, lifetime_pieces_placed, lifetime_lines_cleared, lifetime_total_score, lifetime_best_combo)
 
+func _sanitize_challenge_history(value: Variant) -> Array:
+	var sanitized: Array = []
+	if not (value is Array):
+		return sanitized
+	for item in value:
+		if not (item is Dictionary):
+			continue
+		var mode := str(item.get("mode", ""))
+		var period_key := str(item.get("period_key", ""))
+		if mode != "DAILY" and mode != "WEEKLY":
+			continue
+		if period_key.is_empty():
+			continue
+		if mode == "DAILY" and _date_ordinal(period_key) < 1:
+			continue
+		if mode == "WEEKLY" and (not period_key.is_valid_int() or int(period_key) < 1):
+			continue
+		sanitized.append({
+			"mode": mode,
+			"period_key": period_key,
+			"completed_at": str(item.get("completed_at", period_key)),
+			"score": maxi(int(item.get("score", 0)), 0),
+			"pieces": maxi(int(item.get("pieces", 0)), 0)
+		})
+		if sanitized.size() >= 20:
+			break
+	return sanitized
+
+func _record_challenge_history() -> void:
+	if config == null:
+		return
+	var mode := ""
+	var period_key := ""
+	if daily_mode:
+		mode = "DAILY"
+		period_key = daily_date_key
+	elif weekly_mode:
+		mode = "WEEKLY"
+		period_key = weekly_week_key
+	else:
+		return
+	if period_key.is_empty():
+		return
+	var entry := {
+		"mode": mode,
+		"period_key": period_key,
+		"completed_at": Time.get_datetime_string_from_system(false, true),
+		"score": maxi(score, 0),
+		"pieces": maxi(run_placements, 0)
+	}
+	challenge_history.push_front(entry)
+	while challenge_history.size() > 20:
+		challenge_history.pop_back()
+	config.set_value("challenge_history", "entries", challenge_history)
+	config.save("user://blocknova.cfg")
+	if is_instance_valid(home_ui):
+		home_ui.call("set_challenge_history", challenge_history)
+
 func _record_game_finished() -> void:
 	if not game_over or _game_over_recorded or run_placements <= 0:
 		return
 	_game_over_recorded = true
 	lifetime_games_finished += 1
 	_save_lifetime_stats()
+	_record_challenge_history()
 
 func _current_date_key() -> String:
 	var date := Time.get_date_dict_from_system()
