@@ -23,6 +23,10 @@ var _daily_reward_labels: Dictionary = {}
 var _player_stats_button: Button
 var _player_stats_overlay: Control
 var _player_stats_labels: Dictionary = {}
+var _challenge_history_button: Button
+var _challenge_history_overlay: Control
+var _challenge_history_list: VBoxContainer
+var challenge_history: Array = []
 var lifetime_games_finished: int = 0
 var lifetime_pieces_placed: int = 0
 var lifetime_lines_cleared: int = 0
@@ -92,21 +96,32 @@ func _build() -> void:
 	feature.add_theme_font_size_override("font_size", 10)
 	feature.add_theme_color_override("font_color", Color("#9AA9CE"))
 	feature.anchor_left = 0.04
-	feature.anchor_right = 0.64
+	feature.anchor_right = 0.40
 	feature.anchor_top = 0.625
 	feature.anchor_bottom = 0.655
 	root.add_child(feature)
 
 	var stats := _make_button("▦  PLAYER STATS", Color("#1B2945"), Color("#3D5C82"), INK)
 	stats.name = "PlayerStatsButton"
-	stats.anchor_left = 0.67
-	stats.anchor_right = 0.95
+	stats.anchor_left = 0.42
+	stats.anchor_right = 0.68
 	stats.anchor_top = 0.625
 	stats.anchor_bottom = 0.655
 	stats.add_theme_font_size_override("font_size", 10)
 	stats.pressed.connect(_open_player_stats)
 	root.add_child(stats)
 	_player_stats_button = stats
+
+	var history := _make_button("↺  HISTORY", Color("#1B2945"), Color("#3D5C82"), INK)
+	history.name = "ChallengeHistoryButton"
+	history.anchor_left = 0.70
+	history.anchor_right = 0.95
+	history.anchor_top = 0.625
+	history.anchor_bottom = 0.655
+	history.add_theme_font_size_override("font_size", 10)
+	history.pressed.connect(_open_challenge_history)
+	root.add_child(history)
+	_challenge_history_button = history
 
 	var streak := Label.new()
 	streak.name = "DailyStreakLabel"
@@ -197,6 +212,7 @@ func _build() -> void:
 	_layout_action_buttons()
 	_build_daily_rewards_overlay(root)
 	_build_player_stats_overlay(root)
+	_build_challenge_history_overlay(root)
 
 func _build_daily_rewards_overlay(root: Control) -> void:
 	var overlay := Control.new()
@@ -271,6 +287,7 @@ func _build_daily_rewards_overlay(root: Control) -> void:
 
 func _open_daily_rewards() -> void:
 	_close_player_stats()
+	_close_challenge_history()
 	_refresh_daily_rewards()
 	if is_instance_valid(_daily_rewards_overlay):
 		_daily_rewards_overlay.visible = true
@@ -370,8 +387,135 @@ func _build_player_stats_overlay(root: Control) -> void:
 	content.add_child(close)
 	_refresh_player_stats()
 
+func _build_challenge_history_overlay(root: Control) -> void:
+	var overlay := Control.new()
+	overlay.name = "ChallengeHistoryOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.visible = false
+	root.add_child(overlay)
+	_challenge_history_overlay = overlay
+
+	var backdrop := ColorRect.new()
+	backdrop.name = "Backdrop"
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.015, 0.025, 0.055, 0.86)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.add_child(backdrop)
+
+	var panel := PanelContainer.new()
+	panel.name = "ChallengeHistoryPanel"
+	panel.anchor_left = 0.06
+	panel.anchor_right = 0.94
+	panel.anchor_top = 0.16
+	panel.anchor_bottom = 0.84
+	var panel_style := _panel_style(PANEL, Color("#52658F"), 24, 2)
+	panel_style.content_margin_left = 20
+	panel_style.content_margin_right = 20
+	panel_style.content_margin_top = 18
+	panel_style.content_margin_bottom = 18
+	panel.add_theme_stylebox_override("panel", panel_style)
+	overlay.add_child(panel)
+
+	var content := VBoxContainer.new()
+	content.name = "Content"
+	content.add_theme_constant_override("separation", 10)
+	panel.add_child(content)
+
+	var heading := Label.new()
+	heading.text = "CHALLENGE HISTORY"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 22)
+	heading.add_theme_color_override("font_color", INK)
+	content.add_child(heading)
+
+	var detail := Label.new()
+	detail.text = "LATEST 20 COMPLETED DAILY AND WEEKLY RUNS"
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail.add_theme_font_size_override("font_size", 10)
+	detail.add_theme_color_override("font_color", MUTED)
+	content.add_child(detail)
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "ChallengeHistoryScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(scroll)
+
+	var list := VBoxContainer.new()
+	list.name = "ChallengeHistoryList"
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	_challenge_history_list = list
+
+	var close := _make_button("CLOSE", VIOLET, Color("#5840B4"), Color.WHITE)
+	close.name = "ChallengeHistoryCloseButton"
+	close.custom_minimum_size = Vector2(0, 46)
+	close.add_theme_font_size_override("font_size", 14)
+	close.pressed.connect(_close_challenge_history)
+	content.add_child(close)
+	_refresh_challenge_history()
+
+func _open_challenge_history() -> void:
+	_close_daily_rewards()
+	_close_player_stats()
+	_refresh_challenge_history()
+	if is_instance_valid(_challenge_history_overlay):
+		_challenge_history_overlay.visible = true
+
+func _close_challenge_history() -> void:
+	if is_instance_valid(_challenge_history_overlay):
+		_challenge_history_overlay.visible = false
+
+func _refresh_challenge_history() -> void:
+	if not is_instance_valid(_challenge_history_list):
+		return
+	for child in _challenge_history_list.get_children():
+		_challenge_history_list.remove_child(child)
+		child.queue_free()
+	if is_instance_valid(_challenge_history_button):
+		_challenge_history_button.text = "↺  HISTORY %d" % challenge_history.size()
+	if challenge_history.is_empty():
+		var empty := Label.new()
+		empty.name = "ChallengeHistoryEmptyLabel"
+		empty.text = "NO COMPLETED CHALLENGES YET"
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_theme_font_size_override("font_size", 13)
+		empty.add_theme_color_override("font_color", MUTED)
+		empty.custom_minimum_size = Vector2(0, 70)
+		_challenge_history_list.add_child(empty)
+		return
+	for index in range(challenge_history.size()):
+		var entry: Dictionary = challenge_history[index]
+		var mode := str(entry.get("mode", "CHALLENGE"))
+		var completed_at := str(entry.get("completed_at", entry.get("period_key", "")))
+		var row := PanelContainer.new()
+		row.name = "ChallengeHistoryRow%d" % index
+		var row_color := Color("#A78BFA") if mode == "WEEKLY" else Color("#35D6A5")
+		var row_style := _panel_style(Color("#1A2944"), row_color.darkened(0.35), 14, 1)
+		row_style.content_margin_left = 12
+		row_style.content_margin_right = 12
+		row_style.content_margin_top = 8
+		row_style.content_margin_bottom = 8
+		row.add_theme_stylebox_override("panel", row_style)
+		var label := Label.new()
+		label.name = "Details"
+		label.text = "%s  •  %s\nSCORE %d  •  PIECES %d" % [
+			mode,
+			completed_at,
+			maxi(int(entry.get("score", 0)), 0),
+			maxi(int(entry.get("pieces", 0)), 0)
+		]
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.add_theme_font_size_override("font_size", 12)
+		label.add_theme_color_override("font_color", row_color)
+		row.add_child(label)
+		_challenge_history_list.add_child(row)
+
 func _open_player_stats() -> void:
 	_close_daily_rewards()
+	_close_challenge_history()
 	_refresh_player_stats()
 	if is_instance_valid(_player_stats_overlay):
 		_player_stats_overlay.visible = true
@@ -478,6 +622,12 @@ func set_lifetime_stats(games_finished: int, pieces_placed: int, lines_cleared: 
 	lifetime_best_combo = maxi(best_combo, 0)
 	_refresh_player_stats()
 
+func set_challenge_history(entries: Array) -> void:
+	challenge_history = entries.duplicate(true)
+	if challenge_history.size() > 20:
+		challenge_history.resize(20)
+	_refresh_challenge_history()
+
 func set_daily_progress(current_streak: int, best_streak: int) -> void:
 	daily_streak = maxi(current_streak, 0)
 	daily_best_streak = maxi(maxi(best_streak, 0), daily_streak)
@@ -493,5 +643,6 @@ func set_ui_visible(value: bool) -> void:
 	if not value:
 		_close_daily_rewards()
 		_close_player_stats()
+		_close_challenge_history()
 	if is_instance_valid(_root_control):
 		_root_control.visible = value
