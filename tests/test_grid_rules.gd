@@ -777,6 +777,22 @@ func _run_tests() -> void:
     if not _check((game.call("_sanitize_challenge_history", invalid_history) as Array).is_empty(), "Malformed or unsupported challenge-history entries must be rejected"):
         return
 
+    # The game-over accounting hook must add a challenge once, even if called twice.
+    game.set("game_over", true)
+    game.set("_game_over_recorded", false)
+    game.set("run_placements", 4)
+    game.set("daily_mode", true)
+    game.set("daily_date_key", "2026-11-29")
+    game.set("weekly_mode", false)
+    game.set("score", 777)
+    game.call("_record_game_finished")
+    game.call("_record_game_finished")
+    if not _check(challenge_config.load("user://blocknova.cfg") == OK, "Game-over challenge history must persist"):
+        return
+    var finished_history: Array = challenge_config.get_value("challenge_history", "entries", [])
+    if not _check(finished_history.size() == 3 and int(finished_history[0].get("score", 0)) == 777 and int(game.get("lifetime_games_finished")) == 2, "A completed challenge must be recorded exactly once by the game-over hook"):
+        return
+
     print("PASS: 10x10 daily challenge, active 2.5D scene/3D mesh, independent voice/sound settings and persistence, Android haptics, placement bounds, occupied-cell rejection, fair tray retries, one-cell fallback, simultaneous line clear, 19-cell fade cleanup, placement pop, quadratic combo score 755, touch drag offset and drop, no-move detection, disk save/reload/resume, corrupt-save rejection, deterministic RNG continuation")
     # Stop generated music and sound effects before releasing the scene tree.
     for child in game.get_children():
