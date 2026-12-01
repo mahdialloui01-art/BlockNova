@@ -489,8 +489,8 @@ func _format_challenge_history_text() -> String:
 		for index in range(challenge_history.size()):
 			var entry: Dictionary = challenge_history[index]
 			var mode := str(entry.get("mode", "CHALLENGE"))
-			var period_key := str(entry.get("period_key", "")).replace("\\n", " ").replace("\\r", " ")
-			var completed_at := str(entry.get("completed_at", period_key)).replace("\\n", " ").replace("\\r", " ")
+			var period_key := str(entry.get("period_key", "")).replace("\n", " ").replace("\r", " ")
+			var completed_at := str(entry.get("completed_at", period_key)).replace("\n", " ").replace("\r", " ")
 			lines.append("%d. %s | Period: %s | Completed: %s | Score: %d | Pieces: %d" % [
 				index + 1,
 				mode,
@@ -499,7 +499,7 @@ func _format_challenge_history_text() -> String:
 				maxi(int(entry.get("score", 0)), 0),
 				maxi(int(entry.get("pieces", 0)), 0)
 			])
-	return "\\n".join(lines)
+	return "\n".join(lines)
 
 func _copy_challenge_history() -> void:
 	DisplayServer.clipboard_set(_format_challenge_history_text())
