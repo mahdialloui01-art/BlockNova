@@ -23,12 +23,14 @@ func _run_tests() -> void:
         return
     var stats_button := daily_home_ui.get_node_or_null("FullScreenHome/PlayerStatsButton") as Button
     var stats_overlay := daily_home_ui.get_node_or_null("FullScreenHome/PlayerStatsOverlay") as Control
+    var history_button := daily_home_ui.get_node_or_null("FullScreenHome/ChallengeHistoryButton") as Button
+    var history_overlay := daily_home_ui.get_node_or_null("FullScreenHome/ChallengeHistoryOverlay") as Control
     var weekly_button := daily_home_ui.get_node_or_null("FullScreenHome/WeeklyChallengeButton") as Button
     var resume_layout_button := daily_home_ui.get_node_or_null("FullScreenHome/ResumeButton") as Button
     var play_layout_button := daily_home_ui.get_node_or_null("FullScreenHome/PlayButton") as Button
     var daily_layout_button := daily_home_ui.get_node_or_null("FullScreenHome/DailyChallengeButton") as Button
     var settings_layout_button := daily_home_ui.get_node_or_null("FullScreenHome/SettingsButton") as Button
-    if not _check(daily_home_ui.has_method("set_lifetime_stats") and stats_button != null and stats_overlay != null and weekly_button != null, "Home screen must expose player statistics and weekly challenge entry points"):
+    if not _check(daily_home_ui.has_method("set_lifetime_stats") and stats_button != null and stats_overlay != null and weekly_button != null and history_button != null and history_overlay != null and daily_home_ui.has_method("set_challenge_history"), "Home screen must expose player statistics, weekly challenge, and challenge history entry points"):
         return
     if not _check(resume_layout_button != null and play_layout_button != null and daily_layout_button != null and settings_layout_button != null, "All home-screen action buttons must be available for responsive layout"):
         return
@@ -36,6 +38,8 @@ func _run_tests() -> void:
     if not _check(resume_layout_button.anchor_top >= 0.695 and resume_layout_button.anchor_bottom <= play_layout_button.anchor_top and play_layout_button.anchor_bottom <= daily_layout_button.anchor_top and daily_layout_button.anchor_bottom <= weekly_button.anchor_top and weekly_button.anchor_bottom <= settings_layout_button.anchor_top and settings_layout_button.anchor_bottom < 0.93, "Resume, play, daily, weekly, and settings buttons must not overlap the streak controls or each other"):
         return
     daily_home_ui.call("set_resume_available", false)
+    if not _check(stats_button.anchor_right <= history_button.anchor_left and history_button.anchor_right <= 0.96, "Player Stats and History touch targets must not overlap on the home screen"):
+        return
 
     # Older installations stored one combined sound preference. When the new
     # music key is absent, both independent channels must inherit that value.
@@ -143,9 +147,25 @@ func _run_tests() -> void:
     close_stats.emit_signal("pressed")
     if not _check(not stats_overlay.visible, "Closing Player Stats must return to the home screen"):
         return
+    daily_home_ui.call("set_challenge_history", [
+        {"mode": "WEEKLY", "period_key": week_2026, "completed_at": "2026-11-29 18:00:00", "score": 456, "pieces": 22},
+        {"mode": "DAILY", "period_key": "2026-11-29", "completed_at": "2026-11-29 17:00:00", "score": 123, "pieces": 8}
+    ])
+    history_button.emit_signal("pressed")
+    var history_list := history_overlay.get_node_or_null("ChallengeHistoryPanel/Content/ChallengeHistoryScroll/ChallengeHistoryList") as VBoxContainer
+    if not _check(history_overlay.visible and history_list != null and history_list.get_child_count() == 2, "Challenge History must open and display the most recent daily and weekly records"):
+        return
+    var latest_history_label := history_list.get_child(0).get_node("Details") as Label
+    if not _check(latest_history_label != null and latest_history_label.text.contains("WEEKLY") and latest_history_label.text.contains("456"), "Challenge History must show the latest mode and score first"):
+        return
+    var close_history := history_overlay.get_node("ChallengeHistoryPanel/Content/ChallengeHistoryCloseButton") as Button
+    close_history.emit_signal("pressed")
+    if not _check(not history_overlay.visible, "Closing Challenge History must return to the home screen"):
+        return
     stats_button.emit_signal("pressed")
+    history_button.emit_signal("pressed")
     daily_home_ui.call("set_ui_visible", false)
-    if not _check(not stats_overlay.visible and not rewards_overlay.visible, "Leaving the home screen must close all modal panels"):
+    if not _check(not stats_overlay.visible and not rewards_overlay.visible and not history_overlay.visible, "Leaving the home screen must close all modal panels"):
         return
     daily_home_ui.call("set_ui_visible", true)
     # A missed day resets the active streak but must never erase earned rewards.
@@ -716,6 +736,61 @@ func _run_tests() -> void:
         return
     var lifetime_config := ConfigFile.new()
     if not _check(lifetime_config.load("user://blocknova.cfg") == OK and int(lifetime_config.get_value("lifetime_stats", "games_finished", 0)) == 1 and int(lifetime_config.get_value("lifetime_stats", "pieces_placed", 0)) == 2 and int(lifetime_config.get_value("lifetime_stats", "lines_cleared", 0)) == 2 and int(lifetime_config.get_value("lifetime_stats", "total_score", 0)) == int(game.get("lifetime_total_score")) and int(lifetime_config.get_value("lifetime_stats", "best_combo", 0)) == 2, "Lifetime statistics must survive a ConfigFile reload"):
+        return
+
+    # Completed challenge attempts are stored locally, newest first, and capped at 20.
+    game.set("challenge_history", [])
+    game.set("daily_mode", true)
+    game.set("daily_date_key", "2026-11-29")
+    game.set("weekly_mode", false)
+    game.set("score", 321)
+    game.set("run_placements", 7)
+    game.call("_record_challenge_history")
+    var challenge_config := ConfigFile.new()
+    if not _check(challenge_config.load("user://blocknova.cfg") == OK, "Daily challenge history must be saved to the local config"):
+        return
+    var daily_history: Array = challenge_config.get_value("challenge_history", "entries", [])
+    if not _check(daily_history.size() == 1 and str(daily_history[0].get("mode", "")) == "DAILY" and str(daily_history[0].get("period_key", "")) == "2026-11-29" and int(daily_history[0].get("score", 0)) == 321 and int(daily_history[0].get("pieces", 0)) == 7, "Daily challenge history must retain its date, score, and placement count"):
+        return
+    game.set("daily_mode", false)
+    game.set("weekly_mode", true)
+    game.set("weekly_week_key", week_2026)
+    game.set("score", 654)
+    game.set("run_placements", 9)
+    game.call("_record_challenge_history")
+    if not _check(challenge_config.load("user://blocknova.cfg") == OK, "Weekly challenge history must be reloadable"):
+        return
+    var weekly_history: Array = challenge_config.get_value("challenge_history", "entries", [])
+    if not _check(weekly_history.size() == 2 and str(weekly_history[0].get("mode", "")) == "WEEKLY" and int(weekly_history[0].get("score", 0)) == 654 and str(weekly_history[1].get("mode", "")) == "DAILY", "Weekly history must be inserted before earlier daily attempts"):
+        return
+    var oversized_history: Array = []
+    for history_index in range(25):
+        oversized_history.append({"mode": "DAILY", "period_key": "2026-11-29", "completed_at": "2026-11-29 18:00:00", "score": history_index, "pieces": 1})
+    if not _check((game.call("_sanitize_challenge_history", oversized_history) as Array).size() == 20, "Challenge history must keep only the latest 20 valid records"):
+        return
+    var invalid_history: Array = [
+        {"mode": "UNKNOWN", "period_key": "2026-11-29", "score": 1},
+        {"mode": "DAILY", "period_key": "not-a-date", "score": 2},
+        {"mode": "WEEKLY", "period_key": "bad-week", "score": 3},
+        "not-a-record"
+    ]
+    if not _check((game.call("_sanitize_challenge_history", invalid_history) as Array).is_empty(), "Malformed or unsupported challenge-history entries must be rejected"):
+        return
+
+    # The game-over accounting hook must add a challenge once, even if called twice.
+    game.set("game_over", true)
+    game.set("_game_over_recorded", false)
+    game.set("run_placements", 4)
+    game.set("daily_mode", true)
+    game.set("daily_date_key", "2026-11-29")
+    game.set("weekly_mode", false)
+    game.set("score", 777)
+    game.call("_record_game_finished")
+    game.call("_record_game_finished")
+    if not _check(challenge_config.load("user://blocknova.cfg") == OK, "Game-over challenge history must persist"):
+        return
+    var finished_history: Array = challenge_config.get_value("challenge_history", "entries", [])
+    if not _check(finished_history.size() == 3 and int(finished_history[0].get("score", 0)) == 777 and int(game.get("lifetime_games_finished")) == 2, "A completed challenge must be recorded exactly once by the game-over hook"):
         return
 
     print("PASS: 10x10 daily challenge, active 2.5D scene/3D mesh, independent voice/sound settings and persistence, Android haptics, placement bounds, occupied-cell rejection, fair tray retries, one-cell fallback, simultaneous line clear, 19-cell fade cleanup, placement pop, quadratic combo score 755, touch drag offset and drop, no-move detection, disk save/reload/resume, corrupt-save rejection, deterministic RNG continuation")
