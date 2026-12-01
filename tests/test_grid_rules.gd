@@ -160,7 +160,7 @@ func _run_tests() -> void:
     if not _check(latest_history_label != null and latest_history_label.text.contains("WEEKLY") and latest_history_label.text.contains("456"), "Challenge History must show the latest mode and score first"):
         return
     var history_export_text := str(daily_home_ui.call("_format_challenge_history_text"))
-    if not _check(history_export_text.contains("BLOCKNOVA CHALLENGE HISTORY") and history_export_text.contains("WEEKLY") and history_export_text.contains("Period: " + week_2026) and history_export_text.contains("Score: 456") and history_export_text.contains("Pieces: 22"), "Challenge History export must include each record's mode, period, score, and placements"):
+    if not _check(history_export_text.contains("BLOCKNOVA CHALLENGE HISTORY") and history_export_text.contains("WEEKLY") and history_export_text.contains("Period: " + week_2026) and history_export_text.contains("Score: 456") and history_export_text.contains("Pieces: 22") and history_export_text.contains("\n1. WEEKLY"), "Challenge History export must include each record's mode, period, score, placements, and separate lines"):
         return
     daily_home_ui.call("set_challenge_history", [])
     var empty_history_export := str(daily_home_ui.call("_format_challenge_history_text"))
