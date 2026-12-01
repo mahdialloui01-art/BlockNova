@@ -25,12 +25,13 @@ func _run_tests() -> void:
     var stats_overlay := daily_home_ui.get_node_or_null("FullScreenHome/PlayerStatsOverlay") as Control
     var history_button := daily_home_ui.get_node_or_null("FullScreenHome/ChallengeHistoryButton") as Button
     var history_overlay := daily_home_ui.get_node_or_null("FullScreenHome/ChallengeHistoryOverlay") as Control
+    var history_copy_button := daily_home_ui.get_node_or_null("FullScreenHome/ChallengeHistoryOverlay/ChallengeHistoryPanel/Content/ChallengeHistoryCopyButton") as Button
     var weekly_button := daily_home_ui.get_node_or_null("FullScreenHome/WeeklyChallengeButton") as Button
     var resume_layout_button := daily_home_ui.get_node_or_null("FullScreenHome/ResumeButton") as Button
     var play_layout_button := daily_home_ui.get_node_or_null("FullScreenHome/PlayButton") as Button
     var daily_layout_button := daily_home_ui.get_node_or_null("FullScreenHome/DailyChallengeButton") as Button
     var settings_layout_button := daily_home_ui.get_node_or_null("FullScreenHome/SettingsButton") as Button
-    if not _check(daily_home_ui.has_method("set_lifetime_stats") and stats_button != null and stats_overlay != null and weekly_button != null and history_button != null and history_overlay != null and daily_home_ui.has_method("set_challenge_history"), "Home screen must expose player statistics, weekly challenge, and challenge history entry points"):
+    if not _check(daily_home_ui.has_method("set_lifetime_stats") and stats_button != null and stats_overlay != null and weekly_button != null and history_button != null and history_overlay != null and history_copy_button != null and history_copy_button.custom_minimum_size.y >= 44 and daily_home_ui.has_method("set_challenge_history") and daily_home_ui.has_method("_format_challenge_history_text"), "Home screen must expose player statistics, weekly challenge, and challenge history entry points"):
         return
     if not _check(resume_layout_button != null and play_layout_button != null and daily_layout_button != null and settings_layout_button != null, "All home-screen action buttons must be available for responsive layout"):
         return
@@ -158,6 +159,17 @@ func _run_tests() -> void:
     var latest_history_label := history_list.get_child(0).get_node("Details") as Label
     if not _check(latest_history_label != null and latest_history_label.text.contains("WEEKLY") and latest_history_label.text.contains("456"), "Challenge History must show the latest mode and score first"):
         return
+    var history_export_text := str(daily_home_ui.call("_format_challenge_history_text"))
+    if not _check(history_export_text.contains("BLOCKNOVA CHALLENGE HISTORY") and history_export_text.contains("WEEKLY") and history_export_text.contains("Period: " + week_2026) and history_export_text.contains("Score: 456") and history_export_text.contains("Pieces: 22"), "Challenge History export must include each record's mode, period, score, and placements"):
+        return
+    daily_home_ui.call("set_challenge_history", [])
+    var empty_history_export := str(daily_home_ui.call("_format_challenge_history_text"))
+    if not _check(empty_history_export.contains("No completed challenges yet."), "Empty challenge history export must explain that no runs are recorded"):
+        return
+    daily_home_ui.call("set_challenge_history", [
+        {"mode": "WEEKLY", "period_key": week_2026, "completed_at": "2026-11-29 18:00:00", "score": 456, "pieces": 22},
+        {"mode": "DAILY", "period_key": "2026-11-29", "completed_at": "2026-11-29 17:00:00", "score": 123, "pieces": 8}
+    ])
     var close_history := history_overlay.get_node("ChallengeHistoryPanel/Content/ChallengeHistoryCloseButton") as Button
     close_history.emit_signal("pressed")
     if not _check(not history_overlay.visible, "Closing Challenge History must return to the home screen"):
