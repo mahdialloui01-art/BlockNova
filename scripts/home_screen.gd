@@ -26,6 +26,7 @@ var _player_stats_labels: Dictionary = {}
 var _challenge_history_button: Button
 var _challenge_history_overlay: Control
 var _challenge_history_list: VBoxContainer
+var _challenge_history_copy_button: Button
 var challenge_history: Array = []
 var lifetime_games_finished: int = 0
 var lifetime_pieces_placed: int = 0
@@ -449,6 +450,14 @@ func _build_challenge_history_overlay(root: Control) -> void:
 	scroll.add_child(list)
 	_challenge_history_list = list
 
+	var copy := _make_button("COPY HISTORY", CYAN, Color("#138FAE"), Color("#071B30"))
+	copy.name = "ChallengeHistoryCopyButton"
+	copy.custom_minimum_size = Vector2(0, 44)
+	copy.add_theme_font_size_override("font_size", 13)
+	copy.pressed.connect(_copy_challenge_history)
+	content.add_child(copy)
+	_challenge_history_copy_button = copy
+
 	var close := _make_button("CLOSE", VIOLET, Color("#5840B4"), Color.WHITE)
 	close.name = "ChallengeHistoryCloseButton"
 	close.custom_minimum_size = Vector2(0, 46)
@@ -460,6 +469,8 @@ func _build_challenge_history_overlay(root: Control) -> void:
 func _open_challenge_history() -> void:
 	_close_daily_rewards()
 	_close_player_stats()
+	if is_instance_valid(_challenge_history_copy_button):
+		_challenge_history_copy_button.text = "COPY HISTORY"
 	_refresh_challenge_history()
 	if is_instance_valid(_challenge_history_overlay):
 		_challenge_history_overlay.visible = true
@@ -467,6 +478,33 @@ func _open_challenge_history() -> void:
 func _close_challenge_history() -> void:
 	if is_instance_valid(_challenge_history_overlay):
 		_challenge_history_overlay.visible = false
+
+func _format_challenge_history_text() -> String:
+	var lines := PackedStringArray()
+	lines.append("BLOCKNOVA CHALLENGE HISTORY")
+	lines.append("Exported: %s" % Time.get_datetime_string_from_system(false, true))
+	if challenge_history.is_empty():
+		lines.append("No completed challenges yet.")
+	else:
+		for index in range(challenge_history.size()):
+			var entry: Dictionary = challenge_history[index]
+			var mode := str(entry.get("mode", "CHALLENGE"))
+			var period_key := str(entry.get("period_key", "")).replace("\n", " ").replace("\r", " ")
+			var completed_at := str(entry.get("completed_at", period_key)).replace("\n", " ").replace("\r", " ")
+			lines.append("%d. %s | Period: %s | Completed: %s | Score: %d | Pieces: %d" % [
+				index + 1,
+				mode,
+				period_key,
+				completed_at,
+				maxi(int(entry.get("score", 0)), 0),
+				maxi(int(entry.get("pieces", 0)), 0)
+			])
+	return "\n".join(lines)
+
+func _copy_challenge_history() -> void:
+	DisplayServer.clipboard_set(_format_challenge_history_text())
+	if is_instance_valid(_challenge_history_copy_button):
+		_challenge_history_copy_button.text = "COPIED TO CLIPBOARD"
 
 func _refresh_challenge_history() -> void:
 	if not is_instance_valid(_challenge_history_list):
