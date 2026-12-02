@@ -100,10 +100,15 @@ func _run_tests() -> void:
         return
     var rewards_button := daily_home_ui.get_node_or_null("FullScreenHome/DailyRewardsButton") as Button
     var rewards_overlay := daily_home_ui.get_node_or_null("FullScreenHome/DailyRewardsOverlay") as Control
-    var weekly_rewards_detail := rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyRewardsDetail") as Label if rewards_overlay != null else null
-    var weekly_reward_1000 := rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyReward1000Label") as Label if rewards_overlay != null else null
-    var weekly_reward_2500 := rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyReward2500Label") as Label if rewards_overlay != null else null
-    var weekly_reward_5000 := rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyReward5000Label") as Label if rewards_overlay != null else null
+    var weekly_rewards_detail: Label = null
+    var weekly_reward_1000: Label = null
+    var weekly_reward_2500: Label = null
+    var weekly_reward_5000: Label = null
+    if rewards_overlay != null:
+        weekly_rewards_detail = rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyRewardsDetail") as Label
+        weekly_reward_1000 = rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyReward1000Label") as Label
+        weekly_reward_2500 = rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyReward2500Label") as Label
+        weekly_reward_5000 = rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyReward5000Label") as Label
     if not _check(daily_home_ui.has_method("set_daily_progress") and daily_home_ui.has_method("set_weekly_progress") and daily_home_ui.get_node_or_null("FullScreenHome/DailyStreakLabel") != null and rewards_button != null and rewards_overlay != null and weekly_rewards_detail != null and weekly_reward_1000 != null and weekly_reward_2500 != null and weekly_reward_5000 != null, "Home screen must expose daily and weekly milestone rewards in one panel"):
         return
     game.set("daily_mode", true)
@@ -138,6 +143,9 @@ func _run_tests() -> void:
         return
     daily_home_ui.call("set_weekly_progress", current_week_key, 2600)
     if not _check(weekly_rewards_detail.text.contains("2600") and weekly_rewards_detail.text.contains("2/3") and weekly_reward_1000.text.contains("UNLOCKED") and weekly_reward_2500.text.contains("UNLOCKED") and not weekly_reward_5000.text.contains("UNLOCKED"), "Weekly score rewards must unlock at 1000 and 2500 points, while 5000 remains locked"):
+        return
+    daily_home_ui.call("set_weekly_progress", current_week_key, 5000)
+    if not _check(weekly_rewards_detail.text.contains("3/3") and weekly_reward_1000.text.contains("UNLOCKED") and weekly_reward_2500.text.contains("UNLOCKED") and weekly_reward_5000.text.contains("UNLOCKED"), "A 5,000-point weekly best must unlock all three milestones"):
         return
     daily_home_ui.call("set_weekly_progress", str(int(current_week_key) + 7), 0)
     if not _check(weekly_rewards_detail.text.contains("0 PTS") and weekly_rewards_detail.text.contains("0/3") and not weekly_reward_1000.text.contains("UNLOCKED"), "A new week must reset the visible weekly reward progress"):
