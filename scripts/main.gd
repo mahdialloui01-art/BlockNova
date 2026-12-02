@@ -463,6 +463,7 @@ func _load_settings() -> void:
 		home_ui.call("set_daily_progress", daily_streak, daily_best_streak)
 		home_ui.call("set_lifetime_stats", lifetime_games_finished, lifetime_pieces_placed, lifetime_lines_cleared, lifetime_total_score, lifetime_best_combo)
 		home_ui.call("set_challenge_history", challenge_history)
+	_refresh_weekly_progress_ui()
 
 func _setup_home_ui() -> void:
 	var ui_script = load("res://scripts/home_screen.gd")
@@ -473,6 +474,7 @@ func _setup_home_ui() -> void:
 	home_ui.call("set_daily_progress", daily_streak, daily_best_streak)
 	home_ui.call("set_lifetime_stats", lifetime_games_finished, lifetime_pieces_placed, lifetime_lines_cleared, lifetime_total_score, lifetime_best_combo)
 	home_ui.call("set_challenge_history", challenge_history)
+	_refresh_weekly_progress_ui()
 	home_ui.connect("play_requested", Callable(self, "_on_home_play"))
 	home_ui.connect("settings_requested", Callable(self, "_on_home_settings"))
 	home_ui.connect("daily_challenge_requested", Callable(self, "_on_home_daily_challenge"))
@@ -528,11 +530,24 @@ func _seed_weekly_challenge() -> void:
 	if weekly_week_key.is_empty():
 		weekly_best = 0
 		game_rng.randomize()
+		_refresh_weekly_progress_ui()
 		return
 	var monday_ordinal := int(weekly_week_key)
 	# The Monday ordinal makes the same weekly seed independent of timezone offsets and DST.
 	game_rng.seed = monday_ordinal * 7919 + 17
 	weekly_best = maxi(0, int(config.get_value("weekly_records", weekly_week_key, 0)))
+	_refresh_weekly_progress_ui()
+
+func _refresh_weekly_progress_ui() -> void:
+	if not is_instance_valid(home_ui):
+		return
+	var current_week_key := _weekly_key_for_date(_current_date_key())
+	var current_best := 0
+	if not current_week_key.is_empty() and config != null:
+		current_best = maxi(0, int(config.get_value("weekly_records", current_week_key, 0)))
+	if weekly_mode and weekly_week_key == current_week_key:
+		current_best = maxi(current_best, weekly_best)
+	home_ui.call("set_weekly_progress", current_week_key, current_best)
 
 func _date_ordinal(date_key: String) -> int:
 	# Convert an ISO local-calendar date to a Gregorian day number without
@@ -1386,6 +1401,7 @@ func _try_place(at: Vector2i) -> void:
 		weekly_best = score
 		config.set_value("weekly_records", weekly_week_key, weekly_best)
 		config.save("user://blocknova.cfg")
+		_refresh_weekly_progress_ui()
 	if _all_pieces_used():
 		_new_pieces()
 	elif not _any_move():

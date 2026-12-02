@@ -100,7 +100,16 @@ func _run_tests() -> void:
         return
     var rewards_button := daily_home_ui.get_node_or_null("FullScreenHome/DailyRewardsButton") as Button
     var rewards_overlay := daily_home_ui.get_node_or_null("FullScreenHome/DailyRewardsOverlay") as Control
-    if not _check(daily_home_ui.has_method("set_daily_progress") and daily_home_ui.get_node_or_null("FullScreenHome/DailyStreakLabel") != null and rewards_button != null and rewards_overlay != null, "Home screen must expose streak progress and an interactive rewards panel"):
+    var weekly_rewards_detail: Label = null
+    var weekly_reward_1000: Label = null
+    var weekly_reward_2500: Label = null
+    var weekly_reward_5000: Label = null
+    if rewards_overlay != null:
+        weekly_rewards_detail = rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyRewardsDetail") as Label
+        weekly_reward_1000 = rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyReward1000Label") as Label
+        weekly_reward_2500 = rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyReward2500Label") as Label
+        weekly_reward_5000 = rewards_overlay.get_node_or_null("DailyRewardsPanel/Content/WeeklyReward5000Label") as Label
+    if not _check(daily_home_ui.has_method("set_daily_progress") and daily_home_ui.has_method("set_weekly_progress") and daily_home_ui.get_node_or_null("FullScreenHome/DailyStreakLabel") != null and rewards_button != null and rewards_overlay != null and weekly_rewards_detail != null and weekly_reward_1000 != null and weekly_reward_2500 != null and weekly_reward_5000 != null, "Home screen must expose daily and weekly milestone rewards in one panel"):
         return
     game.set("daily_mode", true)
     game.set("daily_streak", 2)
@@ -129,6 +138,19 @@ func _run_tests() -> void:
     daily_home_ui.call("set_daily_progress", 30, 30)
     if not _check(streak_label.text.contains("BEST 30D") and rewards_button.text.contains("REWARDS 3/3") and reward_3.text.contains("UNLOCKED") and reward_7.text.contains("UNLOCKED") and reward_30.text.contains("UNLOCKED"), "A 30-day best streak must unlock all three visible rewards"):
         return
+    var current_week_key := str(game.call("_weekly_key_for_date", str(game.call("_current_date_key"))))
+    if not _check(not current_week_key.is_empty(), "The current local week must have a valid key for weekly rewards"):
+        return
+    daily_home_ui.call("set_weekly_progress", current_week_key, 2600)
+    if not _check(weekly_rewards_detail.text.contains("2600") and weekly_rewards_detail.text.contains("2/3") and weekly_reward_1000.text.contains("UNLOCKED") and weekly_reward_2500.text.contains("UNLOCKED") and not weekly_reward_5000.text.contains("UNLOCKED"), "Weekly score rewards must unlock at 1000 and 2500 points, while 5000 remains locked"):
+        return
+    daily_home_ui.call("set_weekly_progress", current_week_key, 5000)
+    if not _check(weekly_rewards_detail.text.contains("3/3") and weekly_reward_1000.text.contains("UNLOCKED") and weekly_reward_2500.text.contains("UNLOCKED") and weekly_reward_5000.text.contains("UNLOCKED"), "A 5,000-point weekly best must unlock all three milestones"):
+        return
+    daily_home_ui.call("set_weekly_progress", str(int(current_week_key) + 7), 0)
+    if not _check(weekly_rewards_detail.text.contains("0 PTS") and weekly_rewards_detail.text.contains("0/3") and not weekly_reward_1000.text.contains("UNLOCKED"), "A new week must reset the visible weekly reward progress"):
+        return
+    daily_home_ui.call("set_weekly_progress", current_week_key, 2600)
     var close_rewards := rewards_overlay.get_node("DailyRewardsPanel/Content/DailyRewardsCloseButton") as Button
     close_rewards.emit_signal("pressed")
     if not _check(not rewards_overlay.visible, "Closing the rewards panel must return to the home screen"):
@@ -195,8 +217,12 @@ func _run_tests() -> void:
     game.set("daily_streak", 3)
     daily_home_ui.call("set_daily_progress", 3, 30)
 
+    var live_weekly_config := game.get("config") as ConfigFile
+    live_weekly_config.set_value("weekly_records", current_week_key, 2600)
+    if not _check(live_weekly_config.save("user://blocknova.cfg") == OK, "A weekly best-score fixture must be saved before starting the challenge"):
+        return
     weekly_button.emit_signal("pressed")
-    if not _check(bool(game.get("weekly_mode")) and not bool(game.get("daily_mode")) and not str(game.get("weekly_week_key")).is_empty() and int(game.get("screen")) == 2, "Weekly Challenge must start an independent seeded game mode"):
+    if not _check(bool(game.get("weekly_mode")) and not bool(game.get("daily_mode")) and not str(game.get("weekly_week_key")).is_empty() and int(game.get("screen")) == 2 and int(game.get("weekly_best")) == 2600 and weekly_rewards_detail.text.contains("2600"), "Weekly Challenge must load its saved best score and update the reward panel"):
         return
     var weekly_key_before := str(game.get("weekly_week_key"))
     var weekly_pieces_before: Array = game.get("pieces").duplicate(true)
