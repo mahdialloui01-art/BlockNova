@@ -147,8 +147,11 @@ func _run_tests() -> void:
     daily_home_ui.call("set_weekly_progress", current_week_key, 5000)
     if not _check(weekly_rewards_detail.text.contains("3/3") and weekly_reward_1000.text.contains("UNLOCKED") and weekly_reward_2500.text.contains("UNLOCKED") and weekly_reward_5000.text.contains("UNLOCKED"), "A 5,000-point weekly best must unlock all three milestones"):
         return
-    daily_home_ui.call("set_weekly_progress", str(int(current_week_key) + 7), 0)
-    if not _check(weekly_rewards_detail.text.contains("0 PTS") and weekly_rewards_detail.text.contains("0/3") and not weekly_reward_1000.text.contains("UNLOCKED"), "A new week must reset the visible weekly reward progress"):
+    daily_home_ui.call("set_weekly_progress", current_week_key, 2600)
+    if not _check(weekly_rewards_detail.text.contains("5000") and weekly_rewards_detail.text.contains("3/3"), "A lower score in the same week must not reduce the weekly best"):
+        return
+    daily_home_ui.call("set_weekly_progress", str(int(current_week_key) + 7), -100)
+    if not _check(weekly_rewards_detail.text.contains("0 PTS") and weekly_rewards_detail.text.contains("0/3") and not weekly_reward_1000.text.contains("UNLOCKED"), "A new week must reset progress and clamp negative scores to zero"):
         return
     daily_home_ui.call("set_weekly_progress", current_week_key, 2600)
     var close_rewards := rewards_overlay.get_node("DailyRewardsPanel/Content/DailyRewardsCloseButton") as Button
