@@ -20,6 +20,10 @@ var _daily_rewards_button: Button
 var _daily_rewards_overlay: Control
 var _daily_rewards_detail: Label
 var _daily_reward_labels: Dictionary = {}
+var _weekly_rewards_detail: Label
+var _weekly_reward_labels: Dictionary = {}
+var weekly_week_key: String = ""
+var weekly_best_score: int = 0
 var _player_stats_button: Button
 var _player_stats_overlay: Control
 var _player_stats_labels: Dictionary = {}
@@ -235,8 +239,8 @@ func _build_daily_rewards_overlay(root: Control) -> void:
 	panel.name = "DailyRewardsPanel"
 	panel.anchor_left = 0.08
 	panel.anchor_right = 0.92
-	panel.anchor_top = 0.315
-	panel.anchor_bottom = 0.685
+	panel.anchor_top = 0.14
+	panel.anchor_bottom = 0.86
 	var panel_style := _panel_style(PANEL, Color("#52658F"), 24, 2)
 	panel_style.content_margin_left = 24
 	panel_style.content_margin_right = 24
@@ -278,6 +282,36 @@ func _build_daily_rewards_overlay(root: Control) -> void:
 		content.add_child(row)
 		_daily_reward_labels[milestone] = row
 
+	var weekly_heading := Label.new()
+	weekly_heading.name = "WeeklyRewardsHeading"
+	weekly_heading.text = "WEEKLY SCORE MILESTONES"
+	weekly_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	weekly_heading.add_theme_font_size_override("font_size", 16)
+	weekly_heading.add_theme_color_override("font_color", Color("#A78BFA"))
+	content.add_child(weekly_heading)
+
+	var weekly_detail := Label.new()
+	weekly_detail.name = "WeeklyRewardsDetail"
+	weekly_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	weekly_detail.add_theme_font_size_override("font_size", 11)
+	weekly_detail.add_theme_color_override("font_color", MUTED)
+	content.add_child(weekly_detail)
+	_weekly_rewards_detail = weekly_detail
+
+	for reward in [
+		{"score": 1000, "title": "STAR SEED"},
+		{"score": 2500, "title": "NEBULA BUILDER"},
+		{"score": 5000, "title": "SUPERNOVA"}
+	]:
+		var milestone := int(reward["score"])
+		var row := Label.new()
+		row.name = "WeeklyReward%dLabel" % milestone
+		row.custom_minimum_size = Vector2(0, 20)
+		row.add_theme_font_size_override("font_size", 13)
+		row.add_theme_color_override("font_color", MUTED)
+		content.add_child(row)
+		_weekly_reward_labels[milestone] = row
+
 	var close := _make_button("CLOSE", VIOLET, Color("#5840B4"), Color.WHITE)
 	close.name = "DailyRewardsCloseButton"
 	close.custom_minimum_size = Vector2(0, 48)
@@ -285,11 +319,13 @@ func _build_daily_rewards_overlay(root: Control) -> void:
 	close.pressed.connect(_close_daily_rewards)
 	content.add_child(close)
 	_refresh_daily_rewards()
+	_refresh_weekly_rewards()
 
 func _open_daily_rewards() -> void:
 	_close_player_stats()
 	_close_challenge_history()
 	_refresh_daily_rewards()
+	_refresh_weekly_rewards()
 	if is_instance_valid(_daily_rewards_overlay):
 		_daily_rewards_overlay.visible = true
 
@@ -313,6 +349,38 @@ func _refresh_daily_rewards() -> void:
 			row.add_theme_color_override("font_color", Color("#35D6A5"))
 		else:
 			row.text = "○  %d DAYS  •  %s  •  %d/%d" % [milestone, reward_titles[milestone], mini(daily_best_streak, milestone), milestone]
+			row.add_theme_color_override("font_color", MUTED)
+
+func set_weekly_progress(week_key: String, best_score: int) -> void:
+	var normalized_key := week_key.strip_edges()
+	if normalized_key != weekly_week_key:
+		weekly_week_key = normalized_key
+		weekly_best_score = maxi(best_score, 0)
+	else:
+		weekly_best_score = maxi(weekly_best_score, maxi(best_score, 0))
+	_refresh_weekly_rewards()
+
+func _refresh_weekly_rewards() -> void:
+	var unlocked := 0
+	var reward_titles := {
+		1000: "STAR SEED",
+		2500: "NEBULA BUILDER",
+		5000: "SUPERNOVA"
+	}
+	for milestone in [1000, 2500, 5000]:
+		if weekly_best_score >= milestone:
+			unlocked += 1
+	if is_instance_valid(_weekly_rewards_detail):
+		_weekly_rewards_detail.text = "THIS WEEK  •  BEST %d PTS  •  %d/3 UNLOCKED" % [weekly_best_score, unlocked]
+	for milestone in [1000, 2500, 5000]:
+		var row := _weekly_reward_labels.get(milestone) as Label
+		if not is_instance_valid(row):
+			continue
+		if weekly_best_score >= milestone:
+			row.text = "✓  %s PTS  •  %s  •  UNLOCKED" % [str(milestone), reward_titles[milestone]]
+			row.add_theme_color_override("font_color", Color("#35D6A5"))
+		else:
+			row.text = "○  %s PTS  •  %s  •  %d/%d" % [str(milestone), reward_titles[milestone], mini(weekly_best_score, milestone), milestone]
 			row.add_theme_color_override("font_color", MUTED)
 
 func _build_player_stats_overlay(root: Control) -> void:
