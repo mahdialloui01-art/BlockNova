@@ -463,7 +463,7 @@ func _touch_up(pos: Vector2) -> void:
  var p := pointer_world
  var board_half := GRID * CELL * 0.5 + 0.2
  if p.x >= -board_half and p.x < board_half and p.z >= BOARD_Z-board_half and p.z < BOARD_Z+board_half:
-  _try_place(_world_to_cell(p))
+  _try_place(_world_to_cell(p) - drag_cell_offset)
  dragging = false
  selected = -1
  drag_cell_offset = Vector2i.ZERO
