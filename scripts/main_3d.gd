@@ -24,6 +24,7 @@ var best := 0
 var selected := -1
 var dragging := false
 var pointer_world := Vector3.ZERO
+var drag_cell_offset := Vector2i.ZERO
 var game_over := false
 var world_blocks: Node3D
 var camera_3d: Camera3D
@@ -215,6 +216,7 @@ func _new_board() -> void:
  game_over = false
  selected = -1
  dragging = false
+ drag_cell_offset = Vector2i.ZERO
 
 func _new_pieces() -> void:
  pieces.clear()
@@ -289,7 +291,7 @@ func _rebuild_3d() -> void:
   for c in shape:
    _cube(world_blocks, Vector3(start_x+float(c.x)*unit,0.48,start_z+float(c.y)*unit), piece_colors[i], Vector3(unit*0.88,0.92,unit*0.88), "TrayBlock")
  if dragging and selected >= 0 and selected < pieces.size() and not pieces[selected].is_empty():
-  var at := _world_to_cell(pointer_world)
+  var at := _world_to_cell(pointer_world) - drag_cell_offset
   var valid := _can_place(pieces[selected],at)
   var ghost_color: Color = piece_colors[selected] if valid else Color("#FF536B")
   for c in pieces[selected]:
@@ -424,12 +426,29 @@ func _touch_down(pos: Vector2) -> void:
     best_index = i
   if best_index >= 0 and best_dist < 2.2:
    selected = best_index
+   var shape: Array = pieces[selected]
+   var bounds := _shape_bounds(shape)
+   var unit := minf(0.78,2.55/float(maxi(bounds.x,bounds.y)))
+   var center_x := (float(selected)-1.0)*3.45
+   var start_x := center_x-(float(bounds.x)-1.0)*unit*0.5
+   var start_z := TRAY_Z-(float(bounds.y)-1.0)*unit*0.5
+   var nearest_distance := INF
+   drag_cell_offset = Vector2i.ZERO
+   for cell_offset in shape:
+    var block_center := Vector2(start_x+float(cell_offset.x)*unit,start_z+float(cell_offset.y)*unit)
+    var distance := Vector2(p.x,p.z).distance_to(block_center)
+    if distance < nearest_distance:
+     nearest_distance = distance
+     drag_cell_offset = cell_offset
+   if nearest_distance > unit * 0.72:
+    selected = -1
+    return
    dragging = true
    pointer_world = _screen_to_plane(pos)
    _rebuild_3d()
  elif selected >= 0:
   pointer_world = p
-  _try_place(_world_to_cell(p))
+  _try_place(_world_to_cell(p) - drag_cell_offset)
 
 func _touch_move(pos: Vector2) -> void:
  if not dragging:
@@ -447,6 +466,7 @@ func _touch_up(pos: Vector2) -> void:
   _try_place(_world_to_cell(p))
  dragging = false
  selected = -1
+ drag_cell_offset = Vector2i.ZERO
  _rebuild_3d()
 
 func _pause_game() -> void:
