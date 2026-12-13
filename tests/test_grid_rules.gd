@@ -521,7 +521,7 @@ func _run_tests() -> void:
     cancel_start.position = grab_point
     cancel_start.pressed = true
     game.call("_input", cancel_start)
-    if not _check(bool(game.get("dragging")) and int(game.get("selected")) == 0, "A second tray gesture must begin before cancellation coverage"):
+    if not _check(bool(game.get("dragging")) and int(game.get("selected")) == 0 and game.get("drag_cell_offset") == Vector2i(1, 0), "Cancellation fixture must begin with the right piece cell held under the finger"):
         return
     var cancel_end := InputEventScreenTouch.new()
     cancel_end.index = 0
