@@ -513,6 +513,26 @@ func _run_tests() -> void:
     if not _check(int(game.get("weekly_best")) == 10 and int(weekly_config.get_value("weekly_records", str(game.get("weekly_week_key")), 0)) == 10, "Weekly best score must persist after a valid placement"):
         return
 
+    # Canceling a drag outside the board must release all gesture state without placing.
+    var score_before_cancel := int(game.get("score"))
+    game.set("pieces", [[Vector2i(0, 0), Vector2i(1, 0)], [], []])
+    var cancel_start := InputEventScreenTouch.new()
+    cancel_start.index = 0
+    cancel_start.position = grab_point
+    cancel_start.pressed = true
+    game.call("_input", cancel_start)
+    if not _check(bool(game.get("dragging")) and int(game.get("selected")) == 0, "A second tray gesture must begin before cancellation coverage"):
+        return
+    var cancel_end := InputEventScreenTouch.new()
+    cancel_end.index = 0
+    cancel_end.position = Vector2(8.0, 8.0)
+    cancel_end.pressed = false
+    game.call("_input", cancel_end)
+    if not _check(not bool(game.get("dragging")) and int(game.get("selected")) == -1 and game.get("drag_cell_offset") == Vector2i.ZERO and int(game.get("_active_touch_index")) == -1, "Releasing outside the board must clear drag, grabbed-cell, and touch ownership state"):
+        return
+    if not _check(int(game.get("score")) == score_before_cancel, "Canceling a drag outside the board must not award points"):
+        return
+
     # Validate weekly-session expiry while the saved session is genuinely weekly.
     game.call("_save_session")
     var weekly_session_config := game.get("config") as ConfigFile
