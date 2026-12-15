@@ -1259,10 +1259,13 @@ func _pointer_down(pos: Vector2) -> void:
 			for i in range(3):
 				var center_x := w*(float(i)+0.5)/3.0
 				if pos.distance_to(Vector2(center_x,center_y)) < 82 and not pieces[i].is_empty():
+					var grabbed_cell := _piece_cell_under_finger(i, pos)
+					if grabbed_cell.x < 0 or grabbed_cell.y < 0:
+						continue
 					selected=i
 					_play_sfx("pickup")
 					_trigger_haptic(12, 0.24)
-					drag_cell_offset = _piece_cell_under_finger(i, pos)
+					drag_cell_offset = grabbed_cell
 					dragging=true
 					queue_redraw()
 					return
@@ -1306,6 +1309,10 @@ func _piece_cell_under_finger(piece_index: int, pos: Vector2) -> Vector2i:
 		if distance < nearest_distance:
 			nearest_distance = distance
 			nearest = c
+	# Keep the broad tray hit region accessible without grabbing a piece
+	# when the finger lands in empty space between or around its visible cubes.
+	if nearest_distance > pow(unit * 0.62, 2.0):
+		return Vector2i(-1, -1)
 	return nearest
 
 func _inside_board(pos: Vector2) -> bool:
