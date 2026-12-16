@@ -461,6 +461,16 @@ func _run_tests() -> void:
     game.set("piece_colors", [Color("#27DDF2"), Color("#FFB84D"), Color("#A78BFA")])
     var tray_center := Vector2(game.size.x / 6.0, float(game.get("tray_y")) + 55.0)
     var grab_point := tray_center + Vector2(10.0, 0.0)
+    # A generous tray hit radius must not turn empty space into a piece grab.
+    var empty_tray_tap := InputEventScreenTouch.new()
+    empty_tray_tap.index = 0
+    empty_tray_tap.position = tray_center + Vector2(0.0, 70.0)
+    empty_tray_tap.pressed = true
+    game.call("_input", empty_tray_tap)
+    if not _check(int(game.get("selected")) == -1 and not bool(game.get("dragging")), "Touching empty tray space must not select or drag a nearby piece"):
+        return
+    empty_tray_tap.pressed = false
+    game.call("_input", empty_tray_tap)
     var touch_start := InputEventScreenTouch.new()
     touch_start.index = 0
     touch_start.position = grab_point
