@@ -98,7 +98,8 @@ func _setup_audio() -> void:
 	_music_player = AudioStreamPlayer.new()
 	_music_player.name = "ModernAmbientMusic"
 	_music_player.volume_db = -19.0
-	_music_player.stream = _make_music_stream()
+	# Defer the CPU- and memory-heavy generated music until the preference
+	# actually enables playback. Players who keep music disabled avoid synthesis.
 	add_child(_music_player)
 	_combo_voice_player = AudioStreamPlayer.new()
 	_combo_voice_player.name = "ComboMilestoneVoice"
@@ -198,6 +199,8 @@ func _update_music_state() -> void:
 	if not is_instance_valid(_music_player):
 		return
 	if music_enabled:
+		if _music_player.stream == null:
+			_music_player.stream = _make_music_stream()
 		if not _music_player.playing:
 			_music_player.play()
 	else:
