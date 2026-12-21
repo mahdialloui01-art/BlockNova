@@ -105,7 +105,8 @@ func _setup_audio() -> void:
 	_combo_voice_player.name = "ComboMilestoneVoice"
 	_combo_voice_player.volume_db = -1.5
 	add_child(_combo_voice_player)
-	_update_music_state()
+	# Let the home screen render before synthesizing the optional music buffer.
+	call_deferred("_start_music_after_ui_ready")
 
 func _make_music_stream() -> AudioStreamWAV:
 	# Original Modern Hybrid Cinematic score: an 8-second stereo loop with
@@ -194,6 +195,15 @@ func _make_music_stream() -> AudioStreamWAV:
 	stream.loop_end = sample_count
 	stream.data = pcm
 	return stream
+
+func _start_music_after_ui_ready() -> void:
+	# Yield through the first rendered frame, then leave a short startup window
+	# for the home screen and touch controls before doing CPU-heavy synthesis.
+	await get_tree().process_frame
+	await get_tree().create_timer(0.35).timeout
+	if not is_instance_valid(_music_player) or not music_enabled:
+		return
+	_update_music_state()
 
 func _update_music_state() -> void:
 	if not is_instance_valid(_music_player):
