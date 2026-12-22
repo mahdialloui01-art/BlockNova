@@ -17,6 +17,9 @@ func _run_tests() -> void:
     if not _check(game != null and game.get_script().resource_path == "res://scripts/main_2_5d.gd", "Regression tests must instantiate the active 2.5D scene"):
         return
     root.add_child(game)
+    var initial_music_player := game.get("_music_player") as AudioStreamPlayer
+    if not _check(initial_music_player != null and initial_music_player.stream == null, "Default background music must not synthesize during initial scene setup"):
+        return
     await process_frame
     var daily_home_ui: CanvasLayer = game.get("home_ui") as CanvasLayer
     if not _check(daily_home_ui != null, "Active game must initialize the home UI before streak assertions"):
@@ -57,6 +60,8 @@ func _run_tests() -> void:
         return
     if not _check(not bool(game.get("sound_enabled")) and not bool(game.get("music_enabled")), "Legacy SOUND OFF must migrate to effects OFF and music OFF"):
         return
+    if not _check(initial_music_player.stream == null, "Disabled music must remain unsynthesized after settings migration"):
+        return
 
     legacy_audio_config.set_value("settings", "sound", true)
     if not _check(legacy_audio_config.save("user://blocknova.cfg") == OK, "Updated legacy audio settings must be writable"):
@@ -64,6 +69,8 @@ func _run_tests() -> void:
     game.call("_load_settings")
     game.call("_update_music_state")
     if not _check(bool(game.get("sound_enabled")) and bool(game.get("music_enabled")), "Legacy SOUND ON must migrate to effects ON and music ON"):
+        return
+    if not _check(initial_music_player.stream != null and initial_music_player.playing, "Enabling music must lazily synthesize and start playback"):
         return
     
     # Daily streaks advance once per completed local calendar day.
