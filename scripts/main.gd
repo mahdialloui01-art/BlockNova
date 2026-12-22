@@ -4,8 +4,12 @@ const GRID := 10
 # Six distinct, vivid jewel tones with a warm premium balance.
 # Keep each index stable: saved boards store color indices, not Color values.
 const COLORS := [
-	Color("#27B978"), Color("#28B8E8"), Color("#9B72E8"),
-	Color("#F28A3B"), Color("#E85F82"), Color("#E6B83F")
+	Color("#1FD675"), # أخضر
+	Color("#14C8FF"), # سماوي
+	Color("#9D5CFF"), # بنفسجي
+	Color("#FF8A1F"), # برتقالي
+	Color("#FF4576"), # وردي
+	Color("#FFC928")  # أصفر
 ]
 const SHAPES := [
 	[Vector2i(0,0)],
