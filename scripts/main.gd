@@ -1154,7 +1154,7 @@ func _draw_panel(rect: Rect2,color: Color,radius: float) -> void:
 	shadow.shadow_offset = Vector2(0, 7)
 	draw_style_box(shadow, rect)
 	var panel := StyleBoxFlat.new()
-	panel.bg_color = color
+	panel.bg_color = color.lerp(PANEL_COLOR, 0.28)
 	panel.set_corner_radius_all(int(radius))
 	panel.set_border_width_all(1)
 	panel.border_color = PANEL_BORDER
