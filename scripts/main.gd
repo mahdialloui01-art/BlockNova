@@ -1,6 +1,14 @@
 extends Control
 
 const GRID := 10
+# BlockNova neon-violet background palette.
+const BACKGROUND_COLOR := Color("#1B1464") # أزرق بنفسجي غني
+const GRID_COLOR := Color("#2E3A8C")       # خطوط الشبكة
+const GRID_GLOW := Color("#2EF2FF")        # توهج سماوي ساطع
+const PANEL_COLOR := Color("#141B4D")      # خلفية اللوحات
+const PANEL_BORDER := Color("#6C7BFF")     # حدود اللوحات
+const BACKGROUND_GLOW := Color("#7B2FF7")  # توهج بنفسجي
+
 # Six distinct, vivid jewel tones with a warm premium balance.
 # Keep each index stable: saved boards store color indices, not Color values.
 const COLORS := [
@@ -1119,26 +1127,23 @@ func _dominant_board_color() -> Color:
 	return COLORS[dominant_index]
 
 func _draw_background() -> void:
-	# Cocoa remains the foundation; the dominant jewel tone now visibly tints the whole scene.
-	var accent := _theme_color
-	var warm_top := Color("#DDA06B")
-	var warm_bottom := Color("#79513D")
-	var top_color := warm_top.lerp(accent.darkened(0.22), 0.24)
-	var bottom_color := warm_bottom.lerp(accent.darkened(0.38), 0.30)
+	# Rich violet base with cyan and purple ambient neon glows.
 	var bands := 96
 	for i in range(bands):
 		var t := float(i) / float(bands - 1)
-		var base := top_color.lerp(bottom_color, t)
-		var glow_mix := (1.0 - t) * 0.12
-		draw_rect(Rect2(0, size.y * t, size.x, size.y / float(bands) + 2.0), base.lerp(accent.lightened(0.28), glow_mix))
-	# Broad, soft color pools make the hue shift visible beyond the board without flattening the cocoa atmosphere.
-	draw_circle(Vector2(size.x * 0.14, size.y * 0.18), size.x * 0.64, Color(accent.r, accent.g, accent.b, 0.17))
-	draw_circle(Vector2(size.x * 0.88, size.y * 0.72), size.x * 0.70, Color(accent.lightened(0.22).r, accent.lightened(0.22).g, accent.lightened(0.22).b, 0.11))
-	draw_circle(Vector2(size.x * 0.50, size.y * 0.48), size.x * 0.82, Color(1.0, 0.72, 0.43, 0.045))
-	for i in range(54):
-		var px := fmod(float(i) * 83.0 + 23.0, size.x)
-		var py := fmod(float(i) * 137.0 + 61.0, size.y)
-		draw_circle(Vector2(px, py), 0.8 if i % 4 == 0 else 0.45, Color(1.0, 0.78, 0.56, 0.075))
+		var base := BACKGROUND_COLOR.lerp(BACKGROUND_GLOW.darkened(0.52), t * 0.42)
+		draw_rect(Rect2(0, size.y * t, size.x, size.y / float(bands) + 2.0), base)
+	# Large soft glows keep the background dimensional without distracting from gameplay.
+	var cyan_glow := Color(GRID_GLOW.r, GRID_GLOW.g, GRID_GLOW.b, 0.10)
+	var violet_glow := Color(BACKGROUND_GLOW.r, BACKGROUND_GLOW.g, BACKGROUND_GLOW.b, 0.20)
+	draw_circle(Vector2(size.x * 0.12, size.y * 0.18), size.x * 0.62, violet_glow)
+	draw_circle(Vector2(size.x * 0.88, size.y * 0.72), size.x * 0.68, cyan_glow)
+	# Subtle neon grid texture.
+	for i in range(1, 12):
+		var x := size.x * float(i) / 12.0
+		var y := size.y * float(i) / 12.0
+		draw_line(Vector2(x, 0), Vector2(x, size.y), Color(GRID_COLOR.r, GRID_COLOR.g, GRID_COLOR.b, 0.13), 1.0)
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color(GRID_COLOR.r, GRID_COLOR.g, GRID_COLOR.b, 0.13), 1.0)
 
 func _draw_panel(rect: Rect2,color: Color,radius: float) -> void:
 	var shadow := StyleBoxFlat.new()
@@ -1152,7 +1157,7 @@ func _draw_panel(rect: Rect2,color: Color,radius: float) -> void:
 	panel.bg_color = color
 	panel.set_corner_radius_all(int(radius))
 	panel.set_border_width_all(1)
-	panel.border_color = Color("#344568")
+	panel.border_color = PANEL_BORDER
 	draw_style_box(panel, rect)
 	draw_line(rect.position + Vector2(radius, 1.5), Vector2(rect.end.x - radius, rect.position.y + 1.5), Color(0.62, 0.86, 1.0, 0.12), 1.5, true)
 
